@@ -7,7 +7,8 @@ Modular FastAPI service converted from a LangGraph + LangSmith notebook with par
 ```
 product-description-agent/
 ├── app/
-│   ├── main.py              # FastAPI entrypoint & /health
+│   ├── main.py              # FastAPI entrypoint, /health & mounted Gradio /ui
+│   ├── ui.py                # Gradio web interface (mounted at /ui or standalone)
 │   ├── config.py            # Environment settings & LangSmith setup
 │   ├── schemas.py           # Request/Response Pydantic models
 │   ├── routers/
@@ -47,7 +48,17 @@ Start the server:
 uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
 ```
 
-Open Swagger UI at `http://localhost:8000/docs` or test via `curl`:
+Open:
+- **Gradio UI:** `http://localhost:8000/ui`
+- **Swagger UI:** `http://localhost:8000/docs`
+
+Or run the Gradio UI standalone on port `7860`:
+
+```bash
+python -m app.ui
+```
+
+Or test the API via `curl`:
 
 ```bash
 curl -X POST http://localhost:8000/api/v1/product-description/generate \

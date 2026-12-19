@@ -7,6 +7,7 @@ from app.agent.graph import build_workflow
 from app.agent.llm import MissingAPIKeyError
 from app.main import app
 from app.routers import product as product_router
+from app.ui import generate_for_ui
 
 
 class FakeLLM:
@@ -83,3 +84,48 @@ def test_generate_returns_503_when_api_key_missing():
 
     assert response.status_code == 503
     assert "OPENROUTER_API_KEY" in response.json()["detail"]
+
+
+def test_gradio_ui_mounted():
+    client = TestClient(app)
+    response = client.get("/ui/")
+    assert response.status_code == 200
+    assert "gradio" in response.text.lower()
+
+
+def test_generate_for_ui_with_mock_workflow():
+    fake_workflow = build_workflow(llm_provider=lambda: FakeLLM())
+
+    with (
+        patch.object(product_router, "get_compiled_workflow", return_value=fake_workflow),
+        patch("app.agent.nodes.random.randint", side_effect=[5, 8]),
+    ):
+        (
+            final_desc,
+            score_text,
+            iterations_text,
+            basic_desc,
+            features,
+            audience,
+            seo,
+            marketing,
+            status_msg,
+        ) = generate_for_ui("Smart Water Bottle", 6, 5)
+
+    assert "Smart Water Bottle" in final_desc
+    assert score_text == "8 / 10"
+    assert iterations_text == "2"
+    assert basic_desc
+    assert features
+    assert audience
+    assert seo
+    assert marketing
+    assert "Smart Water Bottle" in status_msg
+
+
+def test_generate_for_ui_empty_product_name():
+    final_desc, score_text, iterations_text, *_rest, status_msg = generate_for_ui("   ", 6, 5)
+    assert final_desc == ""
+    assert score_text == "—"
+    assert iterations_text == "—"
+    assert "enter a product name" in status_msg.lower()

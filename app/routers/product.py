@@ -21,18 +21,15 @@ def get_compiled_workflow():
     return build_workflow()
 
 
-@router.post(
-    "/generate",
-    response_model=ProductDescriptionResponse,
-    summary="Generate an optimized product description",
-)
-async def generate_product_description(
-    payload: ProductDescriptionRequest,
-) -> ProductDescriptionResponse:
-    """Run the parallel + quality-loop LangGraph agent for a given product."""
+def build_initial_state(
+    product_name: str,
+    quality_threshold: int | None = None,
+    max_iterations: int | None = None,
+) -> ProductState:
+    """Build the initial LangGraph state with configured defaults."""
     settings = get_settings()
-    initial_state: ProductState = {
-        "product_name": payload.product_name.strip(),
+    return {
+        "product_name": product_name.strip(),
         "basic_description": "",
         "features_benefits": "",
         "target_audience": "",
@@ -42,16 +39,47 @@ async def generate_product_description(
         "quality_score": 0,
         "iterations": 0,
         "quality_threshold": (
-            payload.quality_threshold
-            if payload.quality_threshold is not None
+            quality_threshold
+            if quality_threshold is not None
             else settings.quality_threshold
         ),
         "max_iterations": (
-            payload.max_iterations
-            if payload.max_iterations is not None
+            max_iterations
+            if max_iterations is not None
             else settings.max_improve_iterations
         ),
     }
+
+
+def to_response(result: dict) -> ProductDescriptionResponse:
+    """Convert raw LangGraph output state to the API response model."""
+    return ProductDescriptionResponse(
+        product_name=result["product_name"],
+        basic_description=result["basic_description"],
+        features_benefits=result["features_benefits"],
+        target_audience=result["target_audience"],
+        seo_keywords=result["seo_keywords"],
+        marketing_message=result["marketing_message"],
+        final_description=result["final_description"],
+        quality_score=result["quality_score"],
+        iterations=result["iterations"],
+    )
+
+
+@router.post(
+    "/generate",
+    response_model=ProductDescriptionResponse,
+    summary="Generate an optimized product description",
+)
+async def generate_product_description(
+    payload: ProductDescriptionRequest,
+) -> ProductDescriptionResponse:
+    """Run the parallel + quality-loop LangGraph agent for a given product."""
+    initial_state = build_initial_state(
+        product_name=payload.product_name,
+        quality_threshold=payload.quality_threshold,
+        max_iterations=payload.max_iterations,
+    )
 
     workflow = get_compiled_workflow()
 
@@ -68,14 +96,4 @@ async def generate_product_description(
             detail=f"Agent execution failed: {exc}",
         ) from exc
 
-    return ProductDescriptionResponse(
-        product_name=result["product_name"],
-        basic_description=result["basic_description"],
-        features_benefits=result["features_benefits"],
-        target_audience=result["target_audience"],
-        seo_keywords=result["seo_keywords"],
-        marketing_message=result["marketing_message"],
-        final_description=result["final_description"],
-        quality_score=result["quality_score"],
-        iterations=result["iterations"],
-    )
+    return to_response(result)
